@@ -657,7 +657,7 @@ function createGoEngine() {
   }
 
   /* Search guided by the network: it proposes moves, playouts judge them */
-  const NS = { cpuct: 1.6, expand: 40, keep: 24, fpu: 0.08, scale: 14 };
+  const NS = { cpuct: 3.2, expand: 40, keep: 24, fpu: 0.08, scale: 14 };
   class NetSearch {
     constructor(board, color, opts = {}) {
       this.b = board; this.color = color; this.komi = opts.komi ?? 7.5; this.last = opts.last || 0; this.last2 = opts.last2 || 0;

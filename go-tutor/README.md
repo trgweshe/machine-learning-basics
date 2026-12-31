@@ -24,7 +24,7 @@ The chat uses a built-in knowledge base when the page is opened from disk. In th
 
 ## Limits
 
-The computer opponent is a small Monte Carlo search written for this app. It is reasonable on 9×9 and weak on 19×19, so serious practice needs human opponents or KataGo.
+The computer opponent is a Monte Carlo search written for this app. On 19×19 the two upper levels are guided by a small neural network (`tools/net/README.md`). At Full strength (5 seconds a move) it won 10 of 12 test games against GNU Go 3.8 at level 10. It is far below professional level, so advanced players need stronger opponents. Gentle and Steady use the older, much weaker search.
 
 ## Tests
 
