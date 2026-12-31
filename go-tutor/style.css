@@ -1,0 +1,67 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171c);--ink:light-dark(#14161b,#f0eee8);--soft:light-dark(#5b5f69,#a9adb8);--line:light-dark(#d9d9dc,#343842);--field:light-dark(#f1f1f3,#20232b);--wood:light-dark(#e3b264,#c9974b);--red:#c62a15;--redtext:light-dark(#b32410,#ff8a75);--good:light-dark(#17693a,#7fd6a1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(380px,470px)}
+h1,h2,h3,p{margin:0}button,input,select,textarea{font:inherit;color:inherit}
+header{grid-column:1/-1;background:#14161b;color:#fff;display:flex;align-items:center;gap:4px 20px;padding:0 20px;min-height:56px}
+header h1{font-size:20px;font-weight:900;white-space:nowrap}
+nav{display:flex;overflow-x:auto;scrollbar-width:none;flex:1}
+nav button{background:none;border:0;border-bottom:3px solid transparent;color:#c9cbd2;padding:0 14px;min-height:56px;white-space:nowrap;cursor:pointer}
+nav button[aria-current=page]{color:#fff;border-color:#ff5b41;font-weight:700}
+nav button:hover{color:#fff}
+#stage{background:var(--wood);display:grid;grid-template-rows:minmax(0,1fr) auto;padding:12px 16px;gap:8px;min-height:0;container-type:size}
+#board{align-self:center;justify-self:center;width:min(100cqw - 32px,100cqh - 84px);aspect-ratio:1;outline:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#board svg{display:block;width:100%;height:100%}
+#board:focus-visible svg{outline:3px solid #14161b;outline-offset:-2px}
+#board .co{font-size:.36px;fill:#4a3216;text-anchor:middle;dominant-baseline:central}
+#board .mk{text-anchor:middle;dominant-baseline:central;font-weight:900}
+#bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;color:#241706;min-height:44px}
+#bar button{background:#14161b;color:#fff;border-color:#14161b}
+#bar button.lite{background:transparent;color:#241706;border-color:#24170688}
+#bar button[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+#count{font-variant-numeric:tabular-nums;min-width:4.5em;text-align:center;font-weight:700}
+aside{display:grid;grid-template-rows:minmax(0,1fr) minmax(210px,37%);min-height:0;border-left:1px solid var(--line)}
+#panel{position:relative;overflow-y:auto;padding:20px 22px 28px;display:flex;flex-direction:column;gap:14px;align-items:stretch}
+#panel h2{font-size:28px;line-height:1.1;font-weight:900;text-wrap:balance}
+#panel h3{font-size:16px;font-weight:700;margin-top:6px}
+.sub{color:var(--soft);font-size:15px}
+#say{font-size:17px;line-height:1.55;min-height:4.7em;white-space:pre-line}
+.key{background:var(--field);padding:12px 14px;border-radius:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button,select{min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0 14px;cursor:pointer}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #ff5b41;outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.good{color:var(--good);font-weight:700}.bad{color:var(--redtext);font-weight:700}
+ol,ul{margin:0;padding:0;list-style:none}
+.list button{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 4px}
+.list button[aria-current=true]{font-weight:700;box-shadow:inset 4px 0 0 var(--red);padding-left:12px}
+.list small{color:var(--soft);font-size:13px;flex:none}.list .done{color:var(--good)}
+.opts{display:grid;gap:8px}.opts.two{grid-template-columns:1fr 1fr}.opts button{text-align:left;padding:8px 14px}
+.opts button.right{border:2px solid var(--good);font-weight:700}.opts button.wrong{border:2px solid var(--redtext)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form label{display:grid;gap:4px;font-size:14px;color:var(--soft)}.form select{color:var(--ink);width:100%}
+#graph{width:100%;height:110px;display:block;cursor:pointer}
+textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:10px;font-size:16px}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+details summary::before{content:"+";width:1.2em;font-weight:900}details[open]>summary::before{content:"–"}
+#chat{background:var(--field);display:grid;grid-template-rows:auto minmax(0,1fr) auto;border-top:1px solid var(--line);min-height:0}
+#chathead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 22px 4px}#chathead b{font-size:17px}#mode{font-size:13px;color:var(--soft);text-align:right}
+#log{position:relative;overflow-y:auto;padding:4px 22px 10px;display:flex;flex-direction:column;gap:10px}
+#log>div{max-width:92%;white-space:pre-wrap;overflow-wrap:break-word}
+#log .me{align-self:flex-end;background:#14161b;color:#fff;padding:8px 12px;border-radius:12px 12px 2px 12px}
+#log .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#log .links button{font-size:14px;padding:0 12px}
+#ask{display:flex;gap:8px;padding:8px 22px 14px}
+#ask input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 12px;font-size:16px}
+#ask button{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+@media(max-width:860px){
+html,body{height:auto}
+body{display:block;padding-bottom:64px}
+header{flex-wrap:wrap;padding:8px 16px 0;gap:0}header h1{width:100%}nav{flex:0 0 calc(100% + 32px);margin:0 -16px;padding:0 6px}nav button{min-height:46px;padding:0 11px}
+#stage{display:block;container-type:inline-size;padding:8px 8px 10px}#board{width:min(100cqw,64vh);margin:auto}
+aside{display:block;border:0}#panel{padding:18px 16px 28px}#panel h2{font-size:26px}#say{min-height:0}
+#chat{position:fixed;inset:auto 0 0;z-index:5;box-shadow:0 -4px 16px #0003}
+#chat:not(.open) #log,#chat:not(.open) #chathead{display:none}#chat.open{height:min(70vh,520px)}
+#ask{padding:10px 16px}#log,#chathead{padding-left:16px;padding-right:16px}}
+#closechat{display:none}@media(max-width:860px){#closechat{display:block}}

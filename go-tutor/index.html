@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Go dojo</title>
+<meta name="claude:search" content="Go dojo is an interactive course in the board game Go (weiqi, baduk). It plays lessons, openings and professional games by itself on a large wooden board, drills life and death, ladders, capturing races and endgame counting, has a computer opponent, and answers questions in a chat box.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Go dojo</h1><nav id="nav" aria-label="Sections"></nav></header>
+<main id="stage"><div id="board" role="application" aria-label="Go board"></div><div id="bar"></div></main>
+<aside>
+  <section id="panel" aria-live="off"></section>
+  <section id="chat" aria-label="Ask a question">
+    <div id="chathead"><b>Ask your tutor</b><span id="mode">Built-in tutor</span><button id="closechat" type="button">Close</button></div>
+    <div id="log" aria-live="polite"></div>
+    <form id="ask"><input id="q" autocomplete="off" maxlength="600" aria-label="Your question about Go" placeholder="Ask anything about Go"><button id="send">Ask</button></form>
+  </section>
+</aside>
+<script src="js/engine.js"></script>
+<script src="js/content-lessons.js"></script>
+<script src="js/content-openings.js"></script>
+<script src="js/data-problems.js"></script>
+<script src="js/data-counting.js"></script>
+<script src="js/data-games.js"></script>
+<script src="js/drills.js"></script>
+<script src="js/tutor.js"></script>
+<script src="js/board.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
