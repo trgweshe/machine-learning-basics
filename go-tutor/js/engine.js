@@ -578,9 +578,117 @@ function createGoEngine() {
     }
   }
 
+  /* ---------- Move-prediction network (19x19) ----------
+     A small convolutional network trained for this app on positions labelled by KataGo. See tools/net/README.md. */
+  const NPLANES = 16;
+  // Input features from the side to move: stones, liberties, last moves, captures, ladders, self-atari, ko
+  function planes(b, c, last, last2) {
+    const n = b.size, w = b.w, N = n * n, x = new Float32Array(NPLANES * N), at = p => (Math.floor(p / w) - 1) * n + p % w - 1;
+    const set = (k, p) => { x[k * N + at(p)] = 1; }, done = new Uint8Array(b.cells.length), probe = b.clone();
+    for (const p of b.points) {
+      const v = b.cells[p]; if (!v || done[p]) continue;
+      const g = b.group(p), L = g.libs.length, own = v === c;
+      for (const s of g.stones) { done[s] = 1; set(own ? 0 : 1, s); if (L < 4) set((own ? 1 : 4) + L, s); }
+      if (L === 1 && !own) set(10, g.libs[0]);
+      if (L === 2) { const l = ladderCaptures(probe, p, 80); if (l) { if (own) for (const s of g.stones) set(12, s); else set(11, l); } }
+    }
+    const f = planes.f && planes.f.size === n ? planes.f : planes.f = new Fast(n); f.load(b);
+    for (const p of b.points) if (!b.cells[p] && f.selfAtari(p, c)) set(13, p);
+    if (last) set(8, last); if (last2) set(9, last2); if (b.ko && b.koFor === c) set(14, b.ko);
+    x.fill(1, 15 * N, 16 * N);
+    return x;
+  }
+  const CONV = 'AGFzbQEAAAABDAFgCH9/f39/f39/AAMCAQAFAwEAAgYPAn8BQYCIBAt/AEGAiAQLBx8DBm1lbW9yeQIABGNvbnYAAAtfX2hlYXBfYmFzZQMBCuEIAd4IBQ1/DHsHfwF9AXsCQCAHQQFIDQAgB0HAAWwhCEEAIQkCQCAGQQF1IgpBAEgNACAEQTBsIQtBACAKayEMIAAgCiAEbCAHQX9zbEECdGohDSAEQQJ0IQ4gByAEbEECdCEPIARBAUghEANAIAEgCCAJbGohEUEAIRIgDSETA0AgESASQcABbGohFCAD/QAAsAEhFSAD/QAAoAEhFiAD/QAAkAEhFyAD/QAAgAEhGCAD/QAAcCEZIAP9AABgIRogA/0AAFAhGyAD/QAAQCEcIAP9AAAwIR0gA/0AACAhHiAD/QAAECEfIAP9AAAAISACQCAQDQAgEyEhIAwhIgNAAkAgIiAJaiAHTw0AICIgCmogBmwgCmohIyAhISQgDCElA0ACQCAlIBJqIAdPDQAgAiALICMgJWpsQQJ0aiEAICQhJiAEIScDQAJAICYqAgAiKEMAAAAAWw0AICAgKP0TIikgAP0AAAD95gH95AEhICAVICkgAEGwAWr9AAAA/eYB/eQBIRUgFiApIABBoAFq/QAAAP3mAf3kASEWIBcgKSAAQZABav0AAAD95gH95AEhFyAYICkgAEGAAWr9AAAA/eYB/eQBIRggGSApIABB8ABq/QAAAP3mAf3kASEZIBogKSAAQeAAav0AAAD95gH95AEhGiAbICkgAEHQAGr9AAAA/eYB/eQBIRsgHCApIABBwABq/QAAAP3mAf3kASEcIB0gKSAAQTBq/QAAAP3mAf3kASEdIB4gKSAAQSBq/QAAAP3mAf3kASEeIB8gKSAAQRBq/QAAAP3mAf3kASEfCyAmQQRqISYgAEHAAWohACAnQX9qIicNAAsLICQgDmohJCAlIApGIQAgJUEBaiElIABFDQALCyAhIA9qISEgIiAKRiEAICJBAWohIiAARQ0ACwsgFCAV/QsAsAEgFCAW/QsAoAEgFCAX/QsAkAEgFCAY/QsAgAEgFCAZ/QsAcCAUIBr9CwBgIBQgG/0LAFAgFCAc/QsAQCAUIB39CwAwIBQgHv0LACAgFCAf/QsAECAUICD9CwAAIBMgDmohEyASQQFqIhIgB0cNAAsgDSAPaiENIAlBAWoiCSAHRw0ADAILC0EAIScDQCAHISYgASEAA0AgA/0AAAAhKSAD/QAAECEVIAP9AAAgIRYgA/0AADAhFyAD/QAAQCEYIAP9AABQIRkgA/0AAGAhGiAD/QAAcCEbIAP9AACAASEcIAP9AACQASEdIAP9AACgASEeIABBsAFqIAP9AACwAf0LAAAgAEGgAWogHv0LAAAgAEGQAWogHf0LAAAgAEGAAWogHP0LAAAgAEHwAGogG/0LAAAgAEHgAGogGv0LAAAgAEHQAGogGf0LAAAgAEHAAGogGP0LAAAgAEEwaiAX/QsAACAAQSBqIBb9CwAAIABBEGogFf0LAAAgACAp/QsAACAAQcABaiEAICZBf2oiJg0ACyABIAhqIQEgJ0EBaiInIAdHDQALCwsALgRuYW1lAAoJY29udi53YXNtAQcBAARjb252BxIBAA9fX3N0YWNrX3BvaW50ZXIAOAlwcm9kdWNlcnMBDHByb2Nlc3NlZC1ieQEMVWJ1bnR1IGNsYW5nETE4LjEuMyAoMXVidW50dTEpAEIPdGFyZ2V0X2ZlYXR1cmVzBCsLYnVsay1tZW1vcnkrD211dGFibGUtZ2xvYmFscysIc2lnbi1leHQrB3NpbWQxMjg=';
+  const bytes = s => typeof atob === 'function' ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(s, 'base64'));
+  let net = null;
+  // def: { C, B, scale: [...], data: base64 int8 weights } in the order conv weights, bias per layer, then output and position terms
+  function loadNet(def) {
+    const { C, B } = def, q = bytes(def.data), sc = new Float32Array(bytes(def.scale).buffer), bi = new Float32Array(bytes(def.bias).buffer);
+    const layers = []; let o = 0, so = 0, bo = 0; const shapes = [[NPLANES, 5], ...Array(2 * B).fill([C, 3])];
+    const total = shapes.reduce((a, [ci, k]) => a + ci * C * k * k + C, 0), maps = 3 * 361 * C + 361 * NPLANES;
+    let ex = null, mem, top = 0;
+    try {
+      const inst = new WebAssembly.Instance(new WebAssembly.Module(bytes(CONV)), {}); ex = inst.exports;
+      top = (ex.__heap_base.value + 15) & ~15; const need = top + (total + maps) * 4 + 64 - ex.memory.buffer.byteLength;
+      if (need > 0) ex.memory.grow(Math.ceil(need / 65536)); mem = new Float32Array(ex.memory.buffer);
+    } catch { ex = null; mem = new Float32Array(total + maps); top = 0; }
+    let p = top / 4; const take = n => { const r = p; p += n; return r; };
+    for (const [ci, k] of shapes) {
+      const w = take(ci * C * k * k), b = take(C);
+      for (let i = 0; i < ci * k * k; i++) for (let c = 0; c < C; c++) mem[w + i * C + c] = q[o] > 127 ? (q[o++] - 256) * sc[so + c] : q[o++] * sc[so + c];
+      so += C; for (let c = 0; c < C; c++) mem[b + c] = bi[bo++];
+      layers.push({ ci, k, w, b });
+    }
+    const buf = [take(361 * C), take(361 * C), take(361 * C)], inp = take(361 * NPLANES), head = bi.slice(bo, bo + C + 1), pos = bi.slice(bo + C + 1);
+    const conv = ex ? (i, u, l) => ex.conv(i * 4, u * 4, l.w * 4, l.b * 4, l.ci, C, l.k, 19) : (I, U, { ci, k, w, b }) => {
+      const r = k >> 1, acc = new Float32Array(C);
+      for (let y = 0; y < 19; y++) for (let x = 0; x < 19; x++) {
+        for (let c = 0; c < C; c++) acc[c] = mem[b + c];
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+          const yy = y + dy, xx = x + dx; if (yy < 0 || xx < 0 || yy > 18 || xx > 18) continue;
+          const a = I + (yy * 19 + xx) * ci; let ww = w + ((dy + r) * k + dx + r) * ci * C;
+          for (let q = 0; q < ci; q++, ww += C) { const v = mem[a + q]; if (v !== 0) for (let c = 0; c < C; c++) acc[c] += v * mem[ww + c]; }
+        }
+        const t = U + (y * 19 + x) * C; for (let c = 0; c < C; c++) mem[t + c] = acc[c];
+      }
+    };
+    const relu = u => { for (let i = u, e = u + 361 * C; i < e; i++) if (mem[i] < 0) mem[i] = 0; };
+    const cls = new Uint8Array(361), key = {}; let nk = 0;
+    for (let y = 0; y < 19; y++) for (let x = 0; x < 19; x++) { const a = Math.min(y, 18 - y), b = Math.min(x, 18 - x), k = Math.min(a, b) * 19 + Math.max(a, b); if (!(k in key)) key[k] = nk++; cls[y * 19 + x] = key[k]; }
+    net = { wasm: !!ex, run(x) { // planes in, one logit per point out
+      for (let c = 0; c < NPLANES; c++) for (let i = 0; i < 361; i++) mem[inp + i * NPLANES + c] = x[c * 361 + i];
+      let [h, t, u] = buf; conv(inp, h, layers[0]); relu(h);
+      for (let k = 0; k < B; k++) { conv(h, t, layers[1 + 2 * k]); relu(t); conv(t, u, layers[2 + 2 * k]); for (let i = 0; i < 361 * C; i++) { const v = mem[h + i] + mem[u + i]; mem[h + i] = v > 0 ? v : 0; } }
+      const out = new Float32Array(361); for (let i = 0; i < 361; i++) { let s = head[C] + pos[cls[i]]; for (let c = 0; c < C; c++) s += head[c] * mem[h + i * C + c]; out[i] = s; }
+      return out;
+    } };
+    return net;
+  }
+  // Sorted [point, probability] over sensible legal moves
+  function policy(b, c, last, last2, temp = 1) {
+    const out = net.run(planes(b, c, last, last2)), f = planes.f, r = []; let mx = -1e9;
+    for (const p of b.points) { if (b.cells[p] || f.eye(p, c) || !b.legal(p, c)) continue; const v = out[(Math.floor(p / b.w) - 1) * 19 + p % b.w - 1] / temp; r.push([p, v]); if (v > mx) mx = v; }
+    let s = 0; for (const e of r) s += e[1] = Math.exp(e[1] - mx); for (const e of r) e[1] /= s;
+    return r.sort((a, z) => z[1] - a[1]);
+  }
+
+  /* Search guided by the network: it proposes moves, playouts judge them */
+  const NS = { cpuct: 1.6, expand: 40, keep: 24, fpu: 0.08, scale: 14 };
+  class NetSearch {
+    constructor(board, color, opts = {}) {
+      this.b = board; this.color = color; this.komi = opts.komi ?? 7.5; this.last = opts.last || 0; this.last2 = opts.last2 || 0;
+      this.f0 = new Fast(19); this.f0.load(board); this.f0.last = this.last; this.f = new Fast(19); this.owner = new Float32Array(this.f0.n); this.playouts = 0; this.evals = 0; this.sumScore = 0;
+      this.root = { p: 0, n: 0, w: 0, prior: 1, kids: null }; this.allowed = opts.allowed; this.expand(this.root, board, color, this.last, this.last2);
+      if (this.allowed) this.root.kids = this.root.kids.filter(k => this.allowed(k.p));
+    }
+    expand(nd, b, c, l1, l2) { this.evals++; nd.kids = policy(b, c, l1, l2).slice(0, NS.keep).filter((e, i) => i < 4 || e[1] > 0.002).map(([p, q]) => ({ p, n: 0, w: 0, prior: q, kids: null })); }
+    iterate() {
+      const f = this.f; f.copy(this.f0); let nd = this.root, c = this.color; const path = [nd];
+      while (nd.kids && nd.kids.length) {
+        const sq = Math.sqrt(nd.n + 1) * NS.cpuct, par = nd.n ? 1 - nd.w / nd.n : 0.5; let best = null, bv = -1e9;
+        for (const k of nd.kids) { const v = (k.n ? k.w / k.n : par - NS.fpu) + sq * k.prior / (1 + k.n); if (v > bv) { bv = v; best = k; } }
+        if (!f.legal(best.p, c)) { nd.kids.splice(nd.kids.indexOf(best), 1); continue; }
+        f.play(best.p, c); nd = best; path.push(nd); c = 3 - c;
+        if (!nd.kids && nd.n >= NS.expand) {
+          const b = this.b.clone(); let q = this.color, ok = true; for (let i = 1; i < path.length; i++) { if (!b.play(path[i].p, q)) { ok = false; break; } q = 3 - q; }
+          if (ok) this.expand(nd, b, c, nd.p, path.length > 2 ? path[path.length - 2].p : this.last); else nd.kids = [];
+        }
+      }
+      const score = f.playout(c, null) - this.komi, v = 1 / (1 + Math.exp(-score / NS.scale)); let who = 3 - this.color;
+      for (const p of path) { p.n++; p.w += who === 1 ? v : 1 - v; who = 3 - who; }
+      const own = this.owner, cc = f.c, w = f.w; for (const p of this.b.points) { const t = cc[p] || cc[p + 1] % 3 || cc[p - 1] % 3 || cc[p + w] % 3 || cc[p - w] % 3; if (t === 1) own[p]++; else if (t === 2) own[p]--; }
+      this.playouts++; this.sumScore += score;
+    }
+    run(ms, max = 1e9) { const end = Date.now() + ms; while (this.playouts < max) { for (let i = 0; i < 8; i++) this.iterate(); if (Date.now() >= end) break; } return this.result(); }
+    result() {
+      const N = Math.max(1, this.playouts), kids = this.root.kids.slice().sort((a, b) => b.n - a.n || b.prior - a.prior);
+      return { top: kids.slice(0, 5).map(k => ({ p: k.p, move: nameOf(k.p, 19), visits: k.n, win: k.n ? k.w / k.n : 0.5, prior: k.prior })), playouts: this.playouts, evals: this.evals, win: this.root.n ? 1 - this.root.w / this.root.n : 0.5, score: this.sumScore / N, owner: Float32Array.from(this.owner, v => v / N) };
+    }
+  }
+
   // Pick a move for the computer. Returns { move: point or 0 (pass), resign, ... }
   function genmove(board, color, opts = {}) {
-    const s = new Search(board, color, { ...opts, allowed: opts.banned ? p => !opts.banned.has(p) : null });
+    const s = new (net && board.size === 19 && !opts.classic ? NetSearch : Search)(board, color, { ...opts, allowed: opts.banned ? p => !opts.banned.has(p) : null });
     if (!s.root.kids.length) return { move: 0, top: [], win: 0.5, score: 0, playouts: 0 };
     const r = s.run(opts.ms ?? 1500, opts.max);
     let pick = r.top[0] ? r.top[0].p : 0;
@@ -654,6 +762,6 @@ function createGoEngine() {
   }
 
   return { EMPTY, BLACK, WHITE, WALL, LETTERS, Board, Solver, Fast, Search, setup, parse, nameOf, solverFor, ladderCaptures, ladderEscapes, ladderLine,
-    race, genmove, estimate, seedRandom, parseSgf, writeSgf, fromSgfPoint, toSgfPoint };
+    race, genmove, estimate, planes, NPLANES, loadNet, policy, NS, get net() { return net; }, seedRandom, parseSgf, writeSgf, fromSgfPoint, toSgfPoint };
 }
 if (typeof module !== 'undefined') module.exports = createGoEngine();

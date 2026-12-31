@@ -15,14 +15,15 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } c
 /* ---------- Engine in a worker, with a fallback on the page ---------- */
 const Brain = (() => {
   let w = null, id = 0; const wait = new Map();
-  const local = (t, a) => new Promise(r => setTimeout(() => r(run(E, t, a)), 30));
+  const ready = () => { if (!E.net && typeof NET !== 'undefined') E.loadNet(NET); };
+  const local = (t, a) => new Promise(r => setTimeout(() => { ready(); r(run(E, t, a)); }, 30));
   function run(e, t, a) {
     const b = e.setup({ size: a.size, b: a.b, w: a.w }); b.ko = a.ko; b.koFor = a.koFor;
     const o = a.opts || {}; if (o.banned) o.banned = new Set(o.banned);
     return t === 'move' ? e.genmove(b, a.color, o) : e.estimate(b, a.color, o);
   }
   try {
-    const src = `${createGoEngine.toString()}\nconst e=createGoEngine();const run=${run.toString()};onmessage=m=>{try{postMessage({id:m.data.id,r:run(e,m.data.t,m.data.a)})}catch(x){postMessage({id:m.data.id,err:String(x)})}}`;
+    const src = `${createGoEngine.toString()}\nconst e=createGoEngine();${typeof NET === 'undefined' ? '' : `e.loadNet(${JSON.stringify(NET)});`}const run=${run.toString()};onmessage=m=>{try{postMessage({id:m.data.id,r:run(e,m.data.t,m.data.a)})}catch(x){postMessage({id:m.data.id,err:String(x)})}}`;
     w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     w.onmessage = m => { const f = wait.get(m.data.id); wait.delete(m.data.id); if (f) m.data.err ? f.no(new Error(m.data.err)) : f.ok(m.data.r); };
     w.onerror = () => { w = null; for (const f of wait.values()) local(f.t, f.a).then(f.ok, f.no); wait.clear(); };
@@ -319,7 +320,7 @@ const Games = {
 };
 
 /* ---------- Play ---------- */
-const LEVELS = [['Gentle', { ms: 250, max: 60 }, 0.3], ['Steady', { ms: 700, max: 500 }, 0.08], ['Firm', { ms: 1800 }, 0], ['Full strength', { ms: 5000 }, 0]];
+const LEVELS = [['Gentle', { ms: 250, max: 60, classic: true }, 0.3], ['Steady', { ms: 700, max: 500, classic: true }, 0.08], ['Firm', { ms: 1800 }, 0], ['Full strength', { ms: 5000 }, 0]];
 const HCAP = { 19: ['Q16', 'D4', 'Q4', 'D16', 'D10', 'Q10', 'K4', 'K16', 'K10'], 13: ['K10', 'D4', 'K4', 'D10', 'D7', 'K7', 'G4', 'G10', 'G7'], 9: ['G7', 'C3', 'G3', 'C7', 'C5', 'G5', 'E3', 'E7', 'E5'] };
 const hcap = (s, n) => { const h = HCAP[s]; return n < 2 ? [] : n === 5 ? [...h.slice(0, 4), h[8]] : n === 7 ? [...h.slice(0, 6), h[8]] : h.slice(0, n); };
 const Play = {
@@ -363,7 +364,7 @@ const Play = {
   async engine() {
     const tk = ++token, c = this.turn(), b = this.stack[this.stack.length - 1], lv = LEVELS[this.set.level], L = this.g.length; this.busy = true; this.draw();
     const banned = []; const seen = new Set(this.stack.map(s => s.hash)); for (const p of b.points) if (!b.cells[p]) { const u = b.play(p, c); if (u) { if (u.captured.length && seen.has(b.hash)) banned.push(p); b.undo(u); } }
-    const lastN = this.g[L - 1]; let r; try { r = await Brain('move', b, c, { ...lv[1], komi: this.komi, last: lastN && lastN !== 'pass' ? b.at(lastN) : 0, moveNo: L, banned, oppPassed: lastN === 'pass' }); } catch (e) { if (tk === token) { this.busy = false; this.msg = 'The engine stopped. Press Undo and try again.'; this.draw(); } return; }
+    const lastN = this.g[L - 1], pt = n => n && n !== 'pass' ? b.at(n) : 0; let r; try { r = await Brain('move', b, c, { ...lv[1], komi: this.komi, last: pt(lastN), last2: pt(this.g[L - 2]), moveNo: L, banned, oppPassed: lastN === 'pass' }); } catch (e) { if (tk === token) { this.busy = false; this.msg = 'The engine stopped. Press Undo and try again.'; this.draw(); } return; }
     if (tk !== token || sec !== this) { this.busy = false; return; }
     this.busy = false;
     if (r.resign && !auto) { this.over = true; this.msg = 'The computer resigns. You win.'; return this.draw(); }
