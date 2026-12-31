@@ -1,0 +1,7 @@
+// node prep.js out.bin files... : positions -> uint8 planes + target. record: 12*361 bytes planes, 361 float32 target, float32 weight, float32 legalmask? (skipped)
+const fs=require('fs'),E=require('../../js/engine.js');const [,,out,...fl]=process.argv;const fd=fs.openSync(out,'w');let n=0;
+const NP=E.NPLANES;function emit(b,c,l1,l2,t,w){const x=E.planes(b,c,l1,l2);const u=Buffer.from(Uint8Array.from(x).buffer);const f=new Float32Array(362);f.set(t);f[361]=w;fs.writeSync(fd,u);fs.writeSync(fd,Buffer.from(f.buffer));n++}
+const idx=nm=>{const m=/([A-Z])(\d+)/.exec(nm);return (19-+m[2])*19+'ABCDEFGHJKLMNOPQRST'.indexOf(m[1])};
+for(const f of fl){if(f==='PRO'){for(const g of require('./pro-games.js')){const b=new E.Board(19);let l1=0,l2=0;for(const [cc,m] of g.moves){const c=cc==='B'?1:2;if(m!=='pass'){const t=new Float32Array(361);t[idx(m)]=1;emit(b,c,l1,l2,t,.5);if(!b.play(b.at(m),c))break}else b.pass();l2=l1;l1=m==='pass'?0:b.at(m)}}console.log('pro',n);continue}
+ for(const l of fs.readFileSync(f,'utf8').split('\n')){if(!l)continue;const g=JSON.parse(l);const b=new E.Board(19),ms=g.m?g.m.split(' '):[];let l1=0,l2=0;for(let i=0;i<g.r.length;i++){const c=i%2+1;const t=new Float32Array(361);let s=0;for(const [p,v] of g.r[i][0])if(p<361){t[p]=v;s+=v}if(s>.3){for(let k=0;k<361;k++)t[k]/=s;emit(b,c,l1,l2,t,1)}if(i<ms.length){if(ms[i]==='pass')b.pass();else if(!b.play(b.at(ms[i]),c))throw 'x';l2=l1;l1=ms[i]==='pass'?0:b.at(ms[i])}}}
+ console.log(f,n)}

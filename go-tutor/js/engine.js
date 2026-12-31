@@ -584,13 +584,14 @@ function createGoEngine() {
   // Input features from the side to move: stones, liberties, last moves, captures, ladders, self-atari, ko
   function planes(b, c, last, last2) {
     const n = b.size, w = b.w, N = n * n, x = new Float32Array(NPLANES * N), at = p => (Math.floor(p / w) - 1) * n + p % w - 1;
-    const set = (k, p) => { x[k * N + at(p)] = 1; }, done = new Uint8Array(b.cells.length), probe = b.clone();
+    const set = (k, p) => { x[k * N + at(p)] = 1; }, done = new Uint8Array(b.cells.length), probe = b.clone(), tac = planes.tactics = [];
     for (const p of b.points) {
       const v = b.cells[p]; if (!v || done[p]) continue;
-      const g = b.group(p), L = g.libs.length, own = v === c;
+      const g = b.group(p), z = g.stones.length, L = g.libs.length, own = v === c;
       for (const s of g.stones) { done[s] = 1; set(own ? 0 : 1, s); if (L < 4) set((own ? 1 : 4) + L, s); }
-      if (L === 1 && !own) set(10, g.libs[0]);
-      if (L === 2) { const l = ladderCaptures(probe, p, 80); if (l) { if (own) for (const s of g.stones) set(12, s); else set(11, l); } }
+      if (L === 1 && !own) { set(10, g.libs[0]); tac.push([g.libs[0], z]); }
+      if (L === 1 && own) { const e = ladderEscapes(probe, p, 80); if (e) tac.push([e, z]); }
+      if (L === 2) { const l = ladderCaptures(probe, p, 80); if (l) { if (own) { for (const s of g.stones) set(12, s); for (const e of g.libs) tac.push([e, z / 2]); } else { set(11, l); tac.push([l, z]); } } }
     }
     const f = planes.f && planes.f.size === n ? planes.f : planes.f = new Fast(n); f.load(b);
     for (const p of b.points) if (!b.cells[p] && f.selfAtari(p, c)) set(13, p);
@@ -649,6 +650,9 @@ function createGoEngine() {
     const out = net.run(planes(b, c, last, last2)), f = planes.f, r = []; let mx = -1e9;
     for (const p of b.points) { if (b.cells[p] || f.eye(p, c) || !b.legal(p, c)) continue; const v = out[(Math.floor(p / b.w) - 1) * 19 + p % b.w - 1] / temp; r.push([p, v]); if (v > mx) mx = v; }
     let s = 0; for (const e of r) s += e[1] = Math.exp(e[1] - mx); for (const e of r) e[1] /= s;
+    // The network rarely saw big groups in atari, so captures, rescues and ladders always get a minimum weight
+    for (const [p, z] of planes.tactics) { const e = r.find(q => q[0] === p); if (e) e[1] = Math.max(e[1], Math.min(0.4, 0.03 + 0.05 * z)); }
+    s = 0; for (const e of r) s += e[1]; for (const e of r) e[1] /= s;
     return r.sort((a, z) => z[1] - a[1]);
   }
 
